@@ -42,7 +42,7 @@ def is_inside_stop_box(pos, stop_box):
     dx = px - cx
     dz = pz - cz
 
-    rot_rad = -math.radians(stop_box.get("rotation_deg", 0))
+    rot_rad = math.radians(stop_box.get("rotation_deg", 0))
     cos_r = math.cos(rot_rad)
     sin_r = math.sin(rot_rad)
 
@@ -145,7 +145,7 @@ class TestEngineMath(unittest.TestCase):
         self.assertLess(lz, -25.0)
 
     def test_stop_box_rotated(self):
-        # Stop box rotated 45 degrees
+        # Stop box rotated 45 degrees (yaw = atan2(fx, fz), so fwd = (+sin45, +cos45))
         stop_box = {
             "center": [100.0, 0.0, 100.0],
             "size": [10.0, 4.0, 20.0],
@@ -155,10 +155,40 @@ class TestEngineMath(unittest.TestCase):
         inside, lx, lz = is_inside_stop_box([100.0, 0.0, 100.0], stop_box)
         self.assertTrue(inside)
 
-        # Offset along local forward direction (rotated by 45 deg)
-        # dx = 5 * cos(45), dz = 5 * sin(45) -> ~3.535, 3.535
-        inside, lx, lz = is_inside_stop_box([100.0 + 3.535, 0.0, 100.0 + 3.535], stop_box)
+        # Offset 8m along local forward direction (inside half_z=10, outside half_x=5)
+        offset = 8.0 / math.sqrt(2.0)
+        inside, lx, lz = is_inside_stop_box([100.0 + offset, 0.0, 100.0 + offset], stop_box)
         self.assertTrue(inside)
+        self.assertAlmostEqual(lx, 0.0, places=3)
+        self.assertAlmostEqual(lz, 8.0, places=3)
+
+        # B-1 drag strip orientation (fwd = +X, rotation_deg = 90.06)
+        b1_box = {
+            "center": [468.534, 1.262, -5.225],
+            "size": [8.0, 4.0, 20.0],
+            "rotation_deg": 90.06
+        }
+        # Launch position well before stop box must have strongly negative local_z (NOT overshoot)
+        inside, lx, lz = is_inside_stop_box([26.615, -0.72, -5.274], b1_box)
+        self.assertFalse(inside)
+        self.assertLess(lz, -400.0)
+
+        # Overshoot past stop box (+X) must have positive local_z > half_z (10.0)
+        inside, lx, lz = is_inside_stop_box([482.0, -0.738, -5.225], b1_box)
+        self.assertFalse(inside)
+        self.assertGreater(lz, 11.0)
+
+    def test_stop_box_adjudicator_lua_contracts(self):
+        """Ensures lua/engine/adjudicator.lua uses positive yaw projection and does not
+        disqualify players for coming to a stop before reaching the stop box."""
+        adj_path = os.path.join(REPO_ROOT, "lua", "engine", "adjudicator.lua")
+        with open(adj_path, "r", encoding="utf-8") as f:
+            adj_code = f.read()
+
+        self.assertIn("local rad = math.rad(rotDeg)", adj_code)
+        self.assertNotIn("local rad = math.rad(-rotDeg)", adj_code)
+        self.assertNotIn("Stopped Outside Target Box", adj_code)
+        self.assertIn("elseif self.stopBoxOvershootFail and localZ > halfZ then", adj_code)
 
     def test_medal_evaluation(self):
         targets = {

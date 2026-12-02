@@ -149,9 +149,9 @@ function Adjudicator.isInsideStopBox(pos, stopBox)
   local dx = px - cx
   local dz = pz - cz
 
-  -- 2D rotation around Y axis
+  -- 2D rotation around Y axis (rotation_deg = atan2(fwd.x, fwd.z), so local +Z aligns with fwd)
   local rotDeg = stopBox.rotation_deg or 0
-  local rad = math.rad(-rotDeg)
+  local rad = math.rad(rotDeg)
   local cosR = math.cos(rad)
   local sinR = math.sin(rad)
 
@@ -297,16 +297,16 @@ function Adjudicator:checkStopBoxStatus(car, dt)
     if self.standstillTimer >= 0.3 then
       if isInside then
         return true, false, "Stopped inside target box"
-      else
-        return false, true, "Stopped Outside Target Box"
+      elseif self.stopBoxOvershootFail and localZ > halfZ then
+        return false, true, "Overshot Stop Box"
       end
     end
   else
     self.standstillTimer = 0
   end
 
-  -- Check stop box overshoot (car traveled beyond boundary while moving)
-  if self.stopBoxOvershootFail and (localZ > (halfZ + 1.0)) and (speedKmh > 5.0) then
+  -- Check stop box overshoot (car traveled beyond boundary after launching)
+  if self.stopBoxOvershootFail and self.hasLaunched and (localZ > (halfZ + 1.0)) then
     return false, true, "Overshot Stop Box"
   end
 

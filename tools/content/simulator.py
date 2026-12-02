@@ -57,7 +57,7 @@ def point_in_stop_box(
     dy = pos[1] - center[1]
     dz = pos[2] - center[2]
 
-    rad = math.radians(-rotation_deg)
+    rad = math.radians(rotation_deg)
     cos_r = math.cos(rad)
     sin_r = math.sin(rad)
 

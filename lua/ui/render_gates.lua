@@ -143,8 +143,8 @@ local function computeStopBoxCorners(center, size, rotationDeg)
 
     local corners = {}
     for i, c in ipairs(localCorners) do
-        local rx = c.x * cosA - c.z * sinA
-        local rz = c.x * sinA + c.z * cosA
+        local rx = c.x * cosA + c.z * sinA
+        local rz = -c.x * sinA + c.z * cosA
         corners[i] = vec3(cx + rx, cy, cz + rz)
     end
     return corners
@@ -172,8 +172,8 @@ local function isCarInsideBox(carPos, center, size, rotDeg)
     local dx = px - cx
     local dz = pz - cz
 
-    -- 2D rotation around Y axis
-    local rad = math.rad(-(rotDeg or 0))
+    -- 2D rotation around Y axis (rotation_deg = atan2(fwd.x, fwd.z), so local +Z aligns with fwd)
+    local rad = math.rad(rotDeg or 0)
     local cosR = math.cos(rad)
     local sinR = math.sin(rad)
 
